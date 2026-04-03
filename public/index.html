@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FunkeyLink Feed</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav class="navbar">
+  <span class="logo">FunkeyLink<span> Feed</span></span>
+  <div class="nav-links">
+    <a href="index.html" class="active">Feed</a>
+    <a href="admin.html">Publish</a>
+  </div>
+</nav>
+
+<main class="container">
+  <header class="feed-header">
+    <h1>Latest Posts</h1>
+    <p>Stay up to date with the FunkeyLink community.</p>
+  </header>
+
+  <div id="post-grid" class="post-grid">
+    <div class="loader">Loading posts…</div>
+  </div>
+</main>
+
+<!-- Post detail modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="modal-close" aria-label="Close">✕</button>
+    <img id="modal-img" class="modal-img" src="" alt="" />
+    <div class="modal-body">
+      <div class="post-meta">
+        <span class="badge" id="modal-badge"></span>
+        <span class="post-ts" id="modal-ts"></span>
+      </div>
+      <h2 class="modal-title" id="modal-title"></h2>
+      <p class="modal-subtitle" id="modal-subtitle"></p>
+      <div class="modal-article" id="modal-article"></div>
+
+      <div class="modal-funkey-bar">
+        <button class="funkey-btn" id="modal-funkey-btn">
+          <span class="emoji">🎵</span>
+          <span id="modal-funkey-count">0</span> Funkey
+        </button>
+        <div class="modal-funkey-codes" id="modal-funkey-codes"></div>
+      </div>
+
+      <div class="fc-input-row" id="fc-input-row">
+        <input type="text" id="fc-input" placeholder="Your friend code (e.g. ABC-123)" maxlength="24" />
+        <button class="btn btn-primary" id="fc-submit-btn">Funkey it!</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
