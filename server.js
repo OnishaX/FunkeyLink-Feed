@@ -1,7 +1,39 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const multer = require('multer');
 const { v4: uuidv4 } = require('uuid');
+
+const IMAGES_DIR = path.join(__dirname, 'public', 'images');
+
+// Ensure the images directory exists
+if (!fs.existsSync(IMAGES_DIR)) {
+  fs.mkdirSync(IMAGES_DIR, { recursive: true });
+}
+
+// Multer storage: save to public/images/ with a UUID-based filename
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, IMAGES_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `${uuidv4()}${ext}`);
+  },
+});
+
+// Allow only common image MIME types (SVG excluded — it can contain embedded JS)
+const imageFilter = (_req, file, cb) => {
+  if (/^image\/(jpeg|png|gif|webp)$/.test(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(new Error('Only image files (JPEG, PNG, GIF, WebP) are allowed.'));
+  }
+};
+
+const upload = multer({
+  storage,
+  fileFilter: imageFilter,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+});
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -9,6 +41,22 @@ const FEED_FILE = path.join(__dirname, 'feed.json');
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+// POST /api/upload — upload a header image; returns { url: "/images/<uuid>.<ext>" }
+app.post('/api/upload', (req, res) => {
+  upload.single('image')(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'No image file provided.' });
+    }
+    res.json({ url: `/images/${req.file.filename}` });
+  });
+});
 
 // Helper: read feed — returns empty feed if the file is missing or unparseable
 function readFeed() {
@@ -50,6 +98,23 @@ app.get('/api/posts/:id', (req, res) => {
   }
 });
 
+// Validate a headerImage value: allow empty, uploaded /images/ paths, or http/https URLs
+function sanitizeHeaderImage(value) {
+  if (!value) return '';
+  const v = String(value).trim();
+  if (v === '') return '';
+  // Local uploads
+  if (/^\/images\/[^/]+$/.test(v)) return v;
+  // Absolute http/https URLs only — reject javascript:, data:, file:, protocol-relative, etc.
+  try {
+    const u = new URL(v);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    return u.href;
+  } catch {
+    return '';
+  }
+}
+
 // POST /api/posts — create a new post
 app.post('/api/posts', (req, res) => {
   try {
@@ -61,7 +126,7 @@ app.post('/api/posts', (req, res) => {
 
     const post = {
       id: uuidv4(),
-      headerImage: headerImage || '',
+      headerImage: sanitizeHeaderImage(headerImage),
       title: String(title).trim(),
       subtitle: String(subtitle || '').trim(),
       category: String(category || 'General').trim(),
@@ -99,7 +164,7 @@ app.put('/api/posts/:id', (req, res) => {
 
     feed.posts[index] = {
       ...existing,
-      headerImage: headerImage !== undefined ? String(headerImage).trim() : existing.headerImage,
+      headerImage: headerImage !== undefined ? sanitizeHeaderImage(headerImage) : existing.headerImage,
       title: title !== undefined ? String(title).trim() : existing.title,
       subtitle: subtitle !== undefined ? String(subtitle).trim() : existing.subtitle,
       category: category !== undefined ? String(category).trim() : existing.category,

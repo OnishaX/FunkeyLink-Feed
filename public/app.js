@@ -263,7 +263,63 @@ if (isAdmin) {
     document.getElementById('f-article').value       = '';
     document.getElementById('form-heading').textContent = '✏️ New Post';
     document.getElementById('submit-btn').textContent   = '🚀 Publish';
+    clearImagePreview();
   }
+
+  function clearImagePreview() {
+    const fileInput  = document.getElementById('f-header-image-file');
+    const previewWrap = document.getElementById('image-preview-wrap');
+    const previewImg  = document.getElementById('image-preview');
+    const uploadText  = document.getElementById('file-upload-text');
+    fileInput.value  = '';
+    previewImg.src   = '';
+    previewWrap.style.display = 'none';
+    uploadText.textContent    = 'Click to upload an image…';
+  }
+
+  function showImagePreview(src) {
+    // Only preview server-hosted uploads (/images/<uuid>.<ext>).
+    // External URLs typed into the URL field are never set as image src
+    // to avoid any risk of javascript:/data: XSS via the DOM.
+    if (!src.startsWith('/images/')) return;
+    const previewWrap = document.getElementById('image-preview-wrap');
+    const previewImg  = document.getElementById('image-preview');
+    const uploadText  = document.getElementById('file-upload-text');
+    previewImg.setAttribute('src', src);
+    previewWrap.style.display = 'block';
+    uploadText.textContent = 'Change image…';
+  }
+
+  // File input → upload immediately, fill URL field, show preview
+  document.getElementById('f-header-image-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const uploadText = document.getElementById('file-upload-text');
+    uploadText.textContent = 'Uploading…';
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    try {
+      const res  = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) { showToast(data.error || 'Upload failed.', 'error'); clearImagePreview(); return; }
+
+      document.getElementById('f-header-image').value = data.url;
+      showImagePreview(data.url);
+      showToast('Image uploaded! ✅');
+    } catch {
+      showToast('Upload failed — network error.', 'error');
+      clearImagePreview();
+    }
+  });
+
+  // "Remove" button clears the uploaded image
+  document.getElementById('remove-image-btn').addEventListener('click', () => {
+    document.getElementById('f-header-image').value = '';
+    clearImagePreview();
+  });
 
   function populateEditForm(id) {
     const post = adminPosts.find((p) => p.id === id);
@@ -276,6 +332,11 @@ if (isAdmin) {
     document.getElementById('f-article').value       = post.articleText;
     document.getElementById('form-heading').textContent = '✏️ Edit Post';
     document.getElementById('submit-btn').textContent   = '💾 Save Changes';
+    if (post.headerImage) {
+      showImagePreview(post.headerImage);
+    } else {
+      clearImagePreview();
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
